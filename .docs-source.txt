@@ -1,3 +1,3 @@
 source: aon-co-jp/RS-Sync
-commit: 7f95cf0b032c7f8204aec91279b02a2842649152
-updated: 2026-12-05T05:09:19Z
+commit: 44a5ea19463fb64293e501e9fe64636de6c8744f
+updated: 2026-12-08T08:40:32Z
