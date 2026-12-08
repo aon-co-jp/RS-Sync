@@ -17,7 +17,7 @@
 use serde_json::{Map, Number, Value};
 
 #[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
-pub enum RustJsonError {
+pub enum RJsonError {
     #[error("unexpected end of input at byte {0}")]
     UnexpectedEof(usize),
     #[error("unexpected character '{1}' at byte {0}")]
@@ -34,19 +34,19 @@ pub enum RustJsonError {
     TrailingData(usize),
 }
 
-pub fn parse(input: &str) -> Result<Value, RustJsonError> {
+pub fn parse(input: &str) -> Result<Value, RJsonError> {
     let bytes = input.as_bytes();
     let mut pos = 0;
     skip_whitespace_and_comments(bytes, &mut pos)?;
     let value = parse_value(bytes, &mut pos)?;
     skip_whitespace_and_comments(bytes, &mut pos)?;
     if pos != bytes.len() {
-        return Err(RustJsonError::TrailingData(pos));
+        return Err(RJsonError::TrailingData(pos));
     }
     Ok(value)
 }
 
-fn skip_whitespace_and_comments(bytes: &[u8], pos: &mut usize) -> Result<(), RustJsonError> {
+fn skip_whitespace_and_comments(bytes: &[u8], pos: &mut usize) -> Result<(), RJsonError> {
     loop {
         while *pos < bytes.len() && bytes[*pos].is_ascii_whitespace() {
             *pos += 1;
@@ -67,7 +67,7 @@ fn skip_whitespace_and_comments(bytes: &[u8], pos: &mut usize) -> Result<(), Rus
                         *pos += 2;
                         break;
                     }
-                    return Err(RustJsonError::UnterminatedComment(start));
+                    return Err(RJsonError::UnterminatedComment(start));
                 }
                 if bytes[*pos] == b'*' && bytes[*pos + 1] == b'/' {
                     *pos += 2;
@@ -82,11 +82,11 @@ fn skip_whitespace_and_comments(bytes: &[u8], pos: &mut usize) -> Result<(), Rus
     Ok(())
 }
 
-fn peek(bytes: &[u8], pos: usize) -> Result<u8, RustJsonError> {
-    bytes.get(pos).copied().ok_or(RustJsonError::UnexpectedEof(pos))
+fn peek(bytes: &[u8], pos: usize) -> Result<u8, RJsonError> {
+    bytes.get(pos).copied().ok_or(RJsonError::UnexpectedEof(pos))
 }
 
-fn parse_value(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
+fn parse_value(bytes: &[u8], pos: &mut usize) -> Result<Value, RJsonError> {
     skip_whitespace_and_comments(bytes, pos)?;
     match peek(bytes, *pos)? {
         b'{' => parse_object(bytes, pos),
@@ -97,21 +97,21 @@ fn parse_value(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
         b'f' => parse_literal(bytes, pos, "false", Value::Bool(false)),
         b'n' => parse_literal(bytes, pos, "null", Value::Null),
         b'-' | b'0'..=b'9' => parse_number(bytes, pos),
-        c => Err(RustJsonError::UnexpectedChar(*pos, c as char)),
+        c => Err(RJsonError::UnexpectedChar(*pos, c as char)),
     }
 }
 
-fn parse_literal(bytes: &[u8], pos: &mut usize, literal: &str, value: Value) -> Result<Value, RustJsonError> {
+fn parse_literal(bytes: &[u8], pos: &mut usize, literal: &str, value: Value) -> Result<Value, RJsonError> {
     let end = *pos + literal.len();
     if bytes.get(*pos..end) == Some(literal.as_bytes()) {
         *pos = end;
         Ok(value)
     } else {
-        Err(RustJsonError::UnexpectedChar(*pos, peek(bytes, *pos)? as char))
+        Err(RJsonError::UnexpectedChar(*pos, peek(bytes, *pos)? as char))
     }
 }
 
-fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
+fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Value, RJsonError> {
     *pos += 1;
     let mut map = Map::new();
     loop {
@@ -123,7 +123,7 @@ fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
         let key = parse_key(bytes, pos)?;
         skip_whitespace_and_comments(bytes, pos)?;
         if peek(bytes, *pos)? != b':' {
-            return Err(RustJsonError::UnexpectedChar(*pos, peek(bytes, *pos)? as char));
+            return Err(RJsonError::UnexpectedChar(*pos, peek(bytes, *pos)? as char));
         }
         *pos += 1;
         let value = parse_value(bytes, pos)?;
@@ -142,13 +142,13 @@ fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
                 *pos += 1;
                 break;
             }
-            c => return Err(RustJsonError::UnexpectedChar(*pos, c as char)),
+            c => return Err(RJsonError::UnexpectedChar(*pos, c as char)),
         }
     }
     Ok(Value::Object(map))
 }
 
-fn parse_key(bytes: &[u8], pos: &mut usize) -> Result<String, RustJsonError> {
+fn parse_key(bytes: &[u8], pos: &mut usize) -> Result<String, RJsonError> {
     match peek(bytes, *pos)? {
         b'"' => parse_quoted_string(bytes, pos, b'"'),
         b'\'' => parse_quoted_string(bytes, pos, b'\''),
@@ -160,11 +160,11 @@ fn parse_key(bytes: &[u8], pos: &mut usize) -> Result<String, RustJsonError> {
             }
             Ok(String::from_utf8_lossy(&bytes[start..*pos]).into_owned())
         }
-        c => Err(RustJsonError::UnexpectedChar(*pos, c as char)),
+        c => Err(RJsonError::UnexpectedChar(*pos, c as char)),
     }
 }
 
-fn parse_array(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
+fn parse_array(bytes: &[u8], pos: &mut usize) -> Result<Value, RJsonError> {
     *pos += 1;
     let mut items = Vec::new();
     loop {
@@ -188,25 +188,25 @@ fn parse_array(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
                 *pos += 1;
                 break;
             }
-            c => return Err(RustJsonError::UnexpectedChar(*pos, c as char)),
+            c => return Err(RJsonError::UnexpectedChar(*pos, c as char)),
         }
     }
     Ok(Value::Array(items))
 }
 
-fn parse_quoted_string(bytes: &[u8], pos: &mut usize, quote: u8) -> Result<String, RustJsonError> {
+fn parse_quoted_string(bytes: &[u8], pos: &mut usize, quote: u8) -> Result<String, RJsonError> {
     let start = *pos;
     *pos += 1;
     let mut out = String::new();
     loop {
-        let c = *bytes.get(*pos).ok_or(RustJsonError::UnterminatedString(start))?;
+        let c = *bytes.get(*pos).ok_or(RJsonError::UnterminatedString(start))?;
         if c == quote {
             *pos += 1;
             return Ok(out);
         }
         if c == b'\\' {
             *pos += 1;
-            let escaped = *bytes.get(*pos).ok_or(RustJsonError::UnterminatedString(start))?;
+            let escaped = *bytes.get(*pos).ok_or(RJsonError::UnterminatedString(start))?;
             match escaped {
                 b'"' => out.push('"'),
                 b'\'' => out.push('\''),
@@ -219,20 +219,20 @@ fn parse_quoted_string(bytes: &[u8], pos: &mut usize, quote: u8) -> Result<Strin
                 b'f' => out.push('\u{c}'),
                 b'u' => {
                     let hex_start = *pos + 1;
-                    let hex = bytes.get(hex_start..hex_start + 4).and_then(|h| std::str::from_utf8(h).ok()).ok_or(RustJsonError::InvalidEscape(*pos))?;
-                    let code = u32::from_str_radix(hex, 16).map_err(|_| RustJsonError::InvalidEscape(*pos))?;
-                    let ch = char::from_u32(code).ok_or(RustJsonError::InvalidEscape(*pos))?;
+                    let hex = bytes.get(hex_start..hex_start + 4).and_then(|h| std::str::from_utf8(h).ok()).ok_or(RJsonError::InvalidEscape(*pos))?;
+                    let code = u32::from_str_radix(hex, 16).map_err(|_| RJsonError::InvalidEscape(*pos))?;
+                    let ch = char::from_u32(code).ok_or(RJsonError::InvalidEscape(*pos))?;
                     out.push(ch);
                     *pos += 4;
                 }
-                _ => return Err(RustJsonError::InvalidEscape(*pos)),
+                _ => return Err(RJsonError::InvalidEscape(*pos)),
             }
             *pos += 1;
             continue;
         }
         let ch_len = utf8_char_len(c);
-        let ch_bytes = bytes.get(*pos..*pos + ch_len).ok_or(RustJsonError::UnterminatedString(start))?;
-        let ch_str = std::str::from_utf8(ch_bytes).map_err(|_| RustJsonError::UnterminatedString(start))?;
+        let ch_bytes = bytes.get(*pos..*pos + ch_len).ok_or(RJsonError::UnterminatedString(start))?;
+        let ch_str = std::str::from_utf8(ch_bytes).map_err(|_| RJsonError::UnterminatedString(start))?;
         out.push_str(ch_str);
         *pos += ch_len;
     }
@@ -250,7 +250,7 @@ fn utf8_char_len(first_byte: u8) -> usize {
     }
 }
 
-fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
+fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Value, RJsonError> {
     let start = *pos;
     if peek(bytes, *pos)? == b'-' {
         *pos += 1;
@@ -260,7 +260,7 @@ fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
         *pos += 1;
     }
     if *pos == digits_start {
-        return Err(RustJsonError::InvalidNumber(start));
+        return Err(RJsonError::InvalidNumber(start));
     }
     let mut is_integer = true;
     if *pos < bytes.len() && bytes[*pos] == b'.' {
@@ -271,7 +271,7 @@ fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
             *pos += 1;
         }
         if *pos == frac_start {
-            return Err(RustJsonError::InvalidNumber(start));
+            return Err(RJsonError::InvalidNumber(start));
         }
     }
     if *pos < bytes.len() && (bytes[*pos] == b'e' || bytes[*pos] == b'E') {
@@ -285,20 +285,20 @@ fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Value, RustJsonError> {
             *pos += 1;
         }
         if *pos == exp_start {
-            return Err(RustJsonError::InvalidNumber(start));
+            return Err(RJsonError::InvalidNumber(start));
         }
     }
-    let text = std::str::from_utf8(&bytes[start..*pos]).map_err(|_| RustJsonError::InvalidNumber(start))?;
+    let text = std::str::from_utf8(&bytes[start..*pos]).map_err(|_| RJsonError::InvalidNumber(start))?;
     let number: Number = if is_integer {
         if let Ok(i) = text.parse::<i64>() {
             Number::from(i)
         } else if let Ok(u) = text.parse::<u64>() {
             Number::from(u)
         } else {
-            text.parse::<f64>().ok().and_then(Number::from_f64).ok_or(RustJsonError::InvalidNumber(start))?
+            text.parse::<f64>().ok().and_then(Number::from_f64).ok_or(RJsonError::InvalidNumber(start))?
         }
     } else {
-        text.parse::<f64>().ok().and_then(Number::from_f64).ok_or(RustJsonError::InvalidNumber(start))?
+        text.parse::<f64>().ok().and_then(Number::from_f64).ok_or(RJsonError::InvalidNumber(start))?
     };
     Ok(Value::Number(number))
 }
