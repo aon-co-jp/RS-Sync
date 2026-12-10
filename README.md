@@ -528,3 +528,7 @@ Gitbucket)間でリポジトリを同期・バックアップするWebアプリ�
 ## 2026-12-09 依存更新 / Dependency update
 **日本語**: url 2.5.9(RUSTSEC-2026-0592)、russh 0.66、walkdir 3.1.0 へ更新。試験(92+20+4件)成功、実サーバーへの SSH は未確認。本番の入れ替えは未実施。
 **English**: Updated url to 2.5.9 (RUSTSEC-2026-0592), russh to 0.66 and walkdir to 3.1.0. Tests (92+20+4) pass; a real SSH server was not checked. No production swap yet.
+
+## 2026-12-10 walkdir を RStd の rstd-walk に置き換え / walkdir replaced by RStd rstd-walk
+- 日本語: 依存ゼロの `rstd-walk`(aon-co-jp/RStd)に置き換え。コード変更なし、試験 92・20・4 件成功。本番の入れ替えなし。
+- English: Replaced with the dependency-free `rstd-walk` (aon-co-jp/RStd); no code changes; 92, 20 and 4 tests pass. No production swap.
