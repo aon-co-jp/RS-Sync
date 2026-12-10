@@ -40,7 +40,7 @@ thiserror = "2"
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }
 russh-sftp = "4"
 async-trait = "0.1"
-walkdir = "3"
+walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }
 smb2 = "0.43"
 # 2026-08-27: TOTPセットアップ画面に実際のQRコード(スマホのカメラ/
 # 認証アプリで撮影・読み取り可能な画像)を追加するため。pure Rust実装

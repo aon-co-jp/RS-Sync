@@ -439,3 +439,7 @@ cargo test --test sync_integration -- --test-threads=1  # 実git bareリポジ�
 **日本語**: アンインストールは `{app}` フォルダーごと消さず、利用者のデータと設定を残します。(実機の試験は未実施)
 
 **English**: Uninstall no longer deletes the whole app folder, so user data and settings are kept. (not tested on a machine)
+
+## 2026-12-10 walkdir を RStd の rstd-walk に置き換え / walkdir replaced by RStd rstd-walk
+- 日本語: 依存ゼロの `rstd-walk`(aon-co-jp/RStd)に置き換え。コード変更なし、試験 92・20・4 件成功。本番の入れ替えなし。
+- English: Replaced with the dependency-free `rstd-walk` (aon-co-jp/RStd); no code changes; 92, 20 and 4 tests pass. No production swap.
