@@ -32,7 +32,7 @@ sha2 = { package = "rstd-sha2", git = "https://github.com/aon-co-jp/RStd" }
 hmac = { package = "rstd-hmac", git = "https://github.com/aon-co-jp/RStd" }
 sha1 = { package = "rstd-sha1", git = "https://github.com/aon-co-jp/RStd" }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "rustls-tls"] }
-thiserror = "2"
+thiserror = { package = "rstd-thiserror", git = "https://github.com/aon-co-jp/RStd" }
 # 2026-08-07: `ssh2`(libssh2 FFIバインディング、OpenSSL/openssl-sys依存)から
 # pure-Rust実装へ置き換え(Androidクロスビルド阻害の解消、
 # `src/folder_sync.rs`のモジュールdoc参照)。open-web-server側`sftp.rs`が
