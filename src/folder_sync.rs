@@ -271,6 +271,16 @@ impl rstd_ssh::client::Handler for TofuHostKey {
     }
 }
 
+/// 秘密鍵のパスフレーズを `RS_SYNC_SFTP_KEY_PASSPHRASE`(値)か `RS_SYNC_SFTP_KEY_PASSPHRASE_FILE`(ファイルの中身、末尾の改行は除く)から読む。
+/// 両方なければ `None`(暗号化されていない鍵)。値はログや誤りの文言に出さない。
+fn key_passphrase() -> std::io::Result<Option<String>> {
+    if let Ok(path) = std::env::var("RS_SYNC_SFTP_KEY_PASSPHRASE_FILE") {
+        let s = std::fs::read_to_string(&path)?;
+        return Ok(Some(s.trim_end_matches(['\r', '\n']).to_string()));
+    }
+    Ok(std::env::var("RS_SYNC_SFTP_KEY_PASSPHRASE").ok())
+}
+
 /// SFTPバックエンド。2026-12-11、`russh`+`russh-sftp`(+tokio)から
 /// 依存なしの同期実装 `rstd-ssh`(aon-co-jp/RStd)へ置き換えた。
 /// `SftpSession` は `Handle` を借用するため、接続(`Handle`)だけを
@@ -289,7 +299,8 @@ impl SftpBackend {
         let authenticated = if !endpoint.private_key_path.is_empty() {
             let text = std::fs::read_to_string(&endpoint.private_key_path)
                 .with_context(|| format!("read SSH private key from {}", endpoint.private_key_path))?;
-            let key = rstd_ssh::PrivateKey::from_openssh(&text)
+            let pass = key_passphrase().context("read RS_SYNC_SFTP_KEY_PASSPHRASE_FILE")?;
+            let key = rstd_ssh::PrivateKey::from_openssh_with_passphrase(&text, pass.as_deref())
                 .with_context(|| format!("load SSH private key from {}", endpoint.private_key_path))?;
             handle.authenticate_publickey(&endpoint.username, &key).context("ssh pubkey auth request")?
         } else {
