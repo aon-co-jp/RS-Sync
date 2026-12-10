@@ -62,12 +62,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "anyhow"
-version = "1.0.104"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
-
-[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1574,7 +1568,6 @@ dependencies = [
 name = "rs-sync"
 version = "0.2.0"
 dependencies = [
- "anyhow",
  "async-trait",
  "chrono",
  "flate2",
@@ -1582,6 +1575,7 @@ dependencies = [
  "poem",
  "qrcode",
  "reqwest",
+ "rstd-anyhow",
  "rstd-hmac",
  "rstd-rand",
  "rstd-sha1",
@@ -1600,14 +1594,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rstd-anyhow"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
+
+[[package]]
 name = "rstd-crypto"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 
 [[package]]
 name = "rstd-hmac"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
  "rstd-sha2",
@@ -1616,7 +1615,7 @@ dependencies = [
 [[package]]
 name = "rstd-rand"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
 ]
@@ -1624,7 +1623,7 @@ dependencies = [
 [[package]]
 name = "rstd-sha1"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
  "rstd-sha2",
@@ -1633,7 +1632,7 @@ dependencies = [
 [[package]]
 name = "rstd-sha2"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
 ]
@@ -1641,7 +1640,7 @@ dependencies = [
 [[package]]
 name = "rstd-ssh"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
 ]
@@ -1649,7 +1648,7 @@ dependencies = [
 [[package]]
 name = "rstd-uuid"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 dependencies = [
  "rstd-crypto",
 ]
@@ -1657,7 +1656,7 @@ dependencies = [
 [[package]]
 name = "rstd-walk"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#53546f47c30ec9ea6c6584fc4c1c8e0d68140f6c"
+source = "git+https://github.com/aon-co-jp/RStd#118d5b951ee7cab713abcbf2a7c135d3a47abcb0"
 
 [[package]]
 name = "rustc-hash"
