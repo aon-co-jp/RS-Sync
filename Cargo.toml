@@ -24,7 +24,7 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rand = "0.10"
+rand = { package = "rstd-rand", git = "https://github.com/aon-co-jp/RStd" }
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "blocking", "rustls"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
