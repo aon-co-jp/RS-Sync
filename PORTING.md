@@ -443,3 +443,23 @@ cargo test --test sync_integration -- --test-threads=1  # 実git bareリポジ�
 ## 2026-12-10 walkdir を RStd の rstd-walk に置き換え / walkdir replaced by RStd rstd-walk
 - 日本語: 依存ゼロの `rstd-walk`(aon-co-jp/RStd)に置き換え。コード変更なし、試験 92・20・4 件成功。本番の入れ替えなし。
 - English: Replaced with the dependency-free `rstd-walk` (aon-co-jp/RStd); no code changes; 92, 20 and 4 tests pass. No production swap.
+
+## 2026-12-11 SFTP を russh から rstd-ssh へ / SFTP moved from russh to rstd-ssh
+
+**日本語**: フォルダ同期の SFTP を `russh`+`russh-sftp` から、依存なしの同期実装 [`rstd-ssh`](https://github.com/aon-co-jp/RStd)(aon-co-jp/RStd)へ置き換えた。`cargo tree -e normal` に russh は出ない。
+- 鍵交換は mlkem768x25519-sha256(ポスト量子ハイブリッド、OpenSSH 10.0 以降の既定)を最優先、だめなら curve25519-sha256(strict KEX、Terrapin 対策)。
+- ホスト鍵: 旧版は全ての鍵を受け入れていた。今回 TOFU にした: 初回の鍵を `data/sftp_known_hosts`(`RS_SYNC_SFTP_KNOWN_HOSTS` で変更可、OpenSSH 形式)に記録し、以後は違う鍵を拒否する。
+- 認証: パスワード、または鍵(ssh-ed25519、RSA 2048 ビット以上の PEM / openssh-key-v1。暗号化された鍵は未対応)。
+- 修正: 基底フォルダ自体が無いと書き込みが `No such file` で失敗していたので、先頭から順に作るようにした。
+- 実測: 実 VPS(OpenSSH 9.9p1、RSA PEM 鍵)で `--ignored` の SFTP 試験3件(往復・削除・ミラー削除)が成功。記録と違う鍵を置くと「changed; refusing」で接続を拒否することも確認。`cargo test` 116件成功。
+- 未対応・未確認: ECDSA 鍵・RSA ホスト鍵(rstd-ssh 側が未対応)、Android 実機での SFTP。
+- 調査と採否は RStd の PORTING.md に記録(OpenSSH 10 の既定鍵交換、draft-ietf-sshm-mlkem-hybrid-kex、Terrapin)。
+
+**English**: Folder-sync SFTP moved from `russh` + `russh-sftp` to the dependency-free synchronous [`rstd-ssh`](https://github.com/aon-co-jp/RStd). russh no longer appears in `cargo tree -e normal`.
+- Key exchange prefers mlkem768x25519-sha256 (post-quantum hybrid, OpenSSH 10.0+ default) and falls back to curve25519-sha256 (strict KEX against Terrapin).
+- Host keys: the old code accepted every key. Now TOFU: the first key is recorded in `data/sftp_known_hosts` (OpenSSH format; override with `RS_SYNC_SFTP_KNOWN_HOSTS`) and a different key later is refused.
+- Auth: password, or a key (ssh-ed25519, RSA 2048+ in PEM or openssh-key-v1; encrypted keys not supported).
+- Fix: writes failed with `No such file` when the base folder itself did not exist; folders are now created from the top.
+- Measured: the 3 `--ignored` SFTP tests (round trip, remove, mirror delete) pass against the real VPS (OpenSSH 9.9p1, RSA PEM key). A mismatching recorded key makes the connection fail with "changed; refusing". `cargo test`: 116 pass.
+- Not supported / unverified: ECDSA keys and RSA host keys (not in rstd-ssh yet), SFTP on a real Android device.
+- Research and adopt/reject notes are in RStd's PORTING.md (OpenSSH 10 default KEX, draft-ietf-sshm-mlkem-hybrid-kex, Terrapin).
