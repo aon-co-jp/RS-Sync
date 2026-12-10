@@ -94,3 +94,22 @@
 ## 完成まで作り切る方針 / Finish everything policy (2026-11-27)
 **日本語**: 全リポジトリで、**未確認は自動で確認し、未実施は実施し、未了は完成させる**(確認を求めず進める)。使用頻度が低いと判断される機能や、**1から作り直す大規模開発になる内容でも、やめずに最後まで開発・TEST・DEBUGする**(別の方式で済ませない、後回しにしない)。進め方: 調査(英語・日本語の検索とGitHub) → 設計 → 実装 → 実機/実データで確認 → 失敗は原因を直して再試験 → README・CLAUDE・PORTING・POLICY を日英で更新 → push。「できた」と書くのは実測した範囲だけ、確認できなかった所は「未確認」と正直に書く。例外(確認を取る): 元に戻せない削除、秘密の公開、所有者の認証・決済・実機操作が要るもの、利用者のシステム設定の変更。
 **English**: In every repository, **verify what is unverified, do what is not yet done, and finish what is unfinished** automatically, without asking. Even features that look rarely used, or work that means **a large rewrite from scratch, are developed, tested and debugged to the end** (no substituting another approach, no postponing). Method: research (English and Japanese search plus GitHub) -> design -> implement -> verify on real devices or data -> fix causes and retest on failure -> update README, CLAUDE, PORTING and POLICY in Japanese and English -> push. Write "done" only for what was measured, and say "unverified" honestly for the rest. Exceptions that still need confirmation: irreversible deletions, publishing secrets, anything needing the owner's authentication, payment or real-device actions, and changes to the user's system settings.
+## 2026-12-11 SFTP を russh から rstd-ssh へ / SFTP moved from russh to rstd-ssh
+
+**日本語**: フォルダ同期の SFTP を `russh`+`russh-sftp` から、依存なしの同期実装 [`rstd-ssh`](https://github.com/aon-co-jp/RStd)(aon-co-jp/RStd)へ置き換えた。`cargo tree -e normal` に russh は出ない。
+- 鍵交換は mlkem768x25519-sha256(ポスト量子ハイブリッド、OpenSSH 10.0 以降の既定)を最優先、だめなら curve25519-sha256(strict KEX、Terrapin 対策)。
+- ホスト鍵: 旧版は全ての鍵を受け入れていた。今回 TOFU にした: 初回の鍵を `data/sftp_known_hosts`(`RS_SYNC_SFTP_KNOWN_HOSTS` で変更可、OpenSSH 形式)に記録し、以後は違う鍵を拒否する。
+- 認証: パスワード、または鍵(ssh-ed25519、RSA 2048 ビット以上の PEM / openssh-key-v1。暗号化された鍵は未対応)。
+- 修正: 基底フォルダ自体が無いと書き込みが `No such file` で失敗していたので、先頭から順に作るようにした。
+- 実測: 実 VPS(OpenSSH 9.9p1、RSA PEM 鍵)で `--ignored` の SFTP 試験3件(往復・削除・ミラー削除)が成功。記録と違う鍵を置くと「changed; refusing」で接続を拒否することも確認。`cargo test` 116件成功。
+- 未対応・未確認: ECDSA 鍵・RSA ホスト鍵(rstd-ssh 側が未対応)、Android 実機での SFTP。
+- 調査と採否は RStd の PORTING.md に記録(OpenSSH 10 の既定鍵交換、draft-ietf-sshm-mlkem-hybrid-kex、Terrapin)。
+
+**English**: Folder-sync SFTP moved from `russh` + `russh-sftp` to the dependency-free synchronous [`rstd-ssh`](https://github.com/aon-co-jp/RStd). russh no longer appears in `cargo tree -e normal`.
+- Key exchange prefers mlkem768x25519-sha256 (post-quantum hybrid, OpenSSH 10.0+ default) and falls back to curve25519-sha256 (strict KEX against Terrapin).
+- Host keys: the old code accepted every key. Now TOFU: the first key is recorded in `data/sftp_known_hosts` (OpenSSH format; override with `RS_SYNC_SFTP_KNOWN_HOSTS`) and a different key later is refused.
+- Auth: password, or a key (ssh-ed25519, RSA 2048+ in PEM or openssh-key-v1; encrypted keys not supported).
+- Fix: writes failed with `No such file` when the base folder itself did not exist; folders are now created from the top.
+- Measured: the 3 `--ignored` SFTP tests (round trip, remove, mirror delete) pass against the real VPS (OpenSSH 9.9p1, RSA PEM key). A mismatching recorded key makes the connection fail with "changed; refusing". `cargo test`: 116 pass.
+- Not supported / unverified: ECDSA keys and RSA host keys (not in rstd-ssh yet), SFTP on a real Android device.
+- Research and adopt/reject notes are in RStd's PORTING.md (OpenSSH 10 default KEX, draft-ietf-sshm-mlkem-hybrid-kex, Terrapin).
