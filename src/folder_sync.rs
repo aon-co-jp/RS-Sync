@@ -215,90 +215,100 @@ impl FolderBackend for LocalBackend {
 /// `no such file`で失敗する実バグがあった(2026-08-03、実VPSでの検証で発見)。
 /// 常に`/`区切りの文字列として手動結合してから`Path`化することで、
 /// ホストOSに関わらずリモート側のパスを正しく組み立てる。
-/// クライアント側の`check_server_key`(TOFU無し、常時信頼)。
-/// `open-web-server`側`sftp.rs`のテスト用ハンドラと同じ位置づけだが、
-/// あちらはテスト専用なのに対し、こちらは本番のフォルダ同期クライアント
-/// そのものに使う——**正直な開示**: ホスト鍵検証を行わないため、
-/// 経路上の中間者攻撃に対する防御は無い(既存の`ssh2`実装も
-/// `Session::handshake()`だけでは同様にホスト鍵を検証していなかった
-/// ため、セキュリティ特性の後退ではない。将来`known_hosts`相当の
-/// 検証を追加する余地がある)。
-struct TrustAnyServerKey;
+/// ホスト鍵の確認(2026-12-11、rstd-ssh へ移行したときに TOFU を追加)。
+/// 初めて接続したホストの鍵を `data/sftp_known_hosts`(OpenSSH の
+/// known_hosts 形式、`[host]:port` 表記)に記録し、以後は一致しない鍵を
+/// 拒否する。旧 russh 版は全ての鍵を受け入れていた(中間者攻撃に無防備)。
+/// 場所は `RS_SYNC_SFTP_KNOWN_HOSTS` で変えられる。
+struct TofuHostKey {
+    host: String,
+    port: u16,
+    path: PathBuf,
+}
 
-impl russh::client::Handler for TrustAnyServerKey {
-    type Error = russh::Error;
+fn sftp_known_hosts_path() -> PathBuf {
+    std::env::var_os("RS_SYNC_SFTP_KNOWN_HOSTS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("data").join("sftp_known_hosts"))
+}
 
-    async fn check_server_key(&mut self, _server_public_key: &russh::keys::PublicKeyOrCertificate) -> Result<bool, Self::Error> {
+impl rstd_ssh::client::Handler for TofuHostKey {
+    fn check_server_key(&mut self, key: &rstd_ssh::PublicKey) -> rstd_ssh::Result<bool> {
+        let pattern = rstd_ssh::known_hosts::host_pattern(&self.host, self.port);
+        let ours = key.to_openssh();
+        let ours = ours.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+        let text = std::fs::read_to_string(&self.path).unwrap_or_default();
+        let mut known = false;
+        for line in text.lines() {
+            let mut it = line.split_whitespace();
+            if it.next() != Some(pattern.as_str()) {
+                continue;
+            }
+            known = true;
+            let theirs = it.take(2).collect::<Vec<_>>().join(" ");
+            if theirs == ours {
+                return Ok(true);
+            }
+        }
+        if known {
+            eprintln!("[rs-sync] SFTP host key for {pattern} changed; refusing ({})", self.path.display());
+            return Ok(false);
+        }
+        if let Some(parent) = self.path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        use std::io::Write;
+        let appended = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+            .and_then(|mut f| writeln!(f, "{pattern} {ours}"));
+        if appended.is_err() {
+            eprintln!("[rs-sync] could not record SFTP host key in {}", self.path.display());
+        }
+        eprintln!("[rs-sync] trusting new SFTP host key for {pattern}: {}", key.fingerprint());
         Ok(true)
     }
 }
 
-/// SFTPバックエンド(2026-08-07、`ssh2`〈libssh2 FFIバインディング〉から
-/// pure-Rust実装の`russh`+`russh-sftp`へ置き換え——open-web-serverの
-/// `sftp.rs`(組み込みSFTPサーバー)が既に実機検証済みの同じクレート
-/// 組み合わせを再利用する。`ssh2`はOpenSSL(`openssl-sys`)へのFFI依存を
-/// 持ち、これがRS-Sync本体のAndroidクロスビルド(`cargo ndk`)を阻害して
-/// いた(Android向けにOpenSSLを別途クロスビルドする必要があり、
-/// `reqwest`/`lettre`は既にrustls-tlsへ統一済みだったのに対しSFTP経路
-/// だけがこの制約を引きずっていた)。`russh`/`russh-sftp`はいずれも
-/// pure Rust実装のため、この制約が解消される。
-///
-/// `russh_sftp::client::SftpSession`は`&self`のメソッドのみを要求する
-/// ため(`SmbBackend`のような`Mutex`での内部可変性は不要)、使い捨て
-/// tokioランタイム(`SmbBackend`と同じ「同期traitの中でblock_on」
-/// パターン)+`SftpSession`本体の保持のみで足りる。
+/// SFTPバックエンド。2026-12-11、`russh`+`russh-sftp`(+tokio)から
+/// 依存なしの同期実装 `rstd-ssh`(aon-co-jp/RStd)へ置き換えた。
+/// `SftpSession` は `Handle` を借用するため、接続(`Handle`)だけを
+/// `Mutex` で持ち、操作ごとに SFTP チャネルを開いて閉じる。
 struct SftpBackend {
-    runtime: tokio::runtime::Runtime,
-    sftp: russh_sftp::client::SftpSession,
+    handle: Mutex<rstd_ssh::client::Handle>,
     base: String,
 }
 
 impl SftpBackend {
     fn connect(endpoint: &FolderEndpoint) -> Result<Self> {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .context("build tokio runtime for SFTP connection")?;
+        let config = std::sync::Arc::new(rstd_ssh::client::Config::default());
+        let handler = TofuHostKey { host: endpoint.host.clone(), port: endpoint.port, path: sftp_known_hosts_path() };
+        let mut handle = rstd_ssh::client::connect(config, (endpoint.host.as_str(), endpoint.port), handler)
+            .with_context(|| format!("SSH connect to {}:{}", endpoint.host, endpoint.port))?;
+        let authenticated = if !endpoint.private_key_path.is_empty() {
+            let text = std::fs::read_to_string(&endpoint.private_key_path)
+                .with_context(|| format!("read SSH private key from {}", endpoint.private_key_path))?;
+            let key = rstd_ssh::PrivateKey::from_openssh(&text)
+                .with_context(|| format!("load SSH private key from {}", endpoint.private_key_path))?;
+            handle.authenticate_publickey(&endpoint.username, &key).context("ssh pubkey auth request")?
+        } else {
+            handle.authenticate_password(&endpoint.username, &endpoint.password).context("ssh password auth request")?
+        };
+        if !authenticated {
+            return Err(anyhow!("SFTP authentication failed for {}@{}", endpoint.username, endpoint.host));
+        }
+        Ok(Self { handle: Mutex::new(handle), base: endpoint.path.trim_end_matches('/').to_string() })
+    }
 
-        let endpoint = endpoint.clone();
-        let sftp = runtime.block_on(async move {
-            let config = std::sync::Arc::new(russh::client::Config::default());
-            let addr = (endpoint.host.as_str(), endpoint.port);
-            let mut handle = russh::client::connect(config, addr, TrustAnyServerKey)
-                .await
-                .with_context(|| format!("SSH connect to {}:{}", endpoint.host, endpoint.port))?;
-
-            let authenticated = if !endpoint.private_key_path.is_empty() {
-                let key_pair = russh::keys::load_secret_key(&endpoint.private_key_path, None)
-                    .with_context(|| format!("load SSH private key from {}", endpoint.private_key_path))?;
-                handle
-                    .authenticate_publickey(
-                        &endpoint.username,
-                        russh::keys::PrivateKeyWithHashAlg::new(std::sync::Arc::new(key_pair), Some(russh::keys::HashAlg::Sha512)),
-                    )
-                    .await
-                    .context("ssh pubkey auth request")?
-                    .success()
-            } else {
-                handle
-                    .authenticate_password(&endpoint.username, &endpoint.password)
-                    .await
-                    .context("ssh password auth request")?
-                    .success()
-            };
-            if !authenticated {
-                return Err(anyhow!("SFTP authentication failed for {}@{}", endpoint.username, endpoint.host));
-            }
-
-            let channel = handle.channel_open_session().await.context("open SSH channel")?;
-            channel.request_subsystem(true, "sftp").await.context("request sftp subsystem")?;
-            let sftp = russh_sftp::client::SftpSession::new(channel.into_stream())
-                .await
-                .context("SFTP protocol handshake")?;
-            Ok::<_, anyhow::Error>(sftp)
-        })?;
-
-        Ok(Self { runtime, sftp, base: endpoint.path.trim_end_matches('/').to_string() })
+    fn with_sftp<T>(&self, f: impl FnOnce(&mut rstd_ssh::sftp::SftpSession<'_>) -> Result<T>) -> Result<T> {
+        let mut handle = self.handle.lock().map_err(|_| anyhow!("SFTP connection lock poisoned"))?;
+        let mut ch = handle.channel_open_session().context("open SSH channel")?;
+        ch.request_subsystem(true, "sftp").context("request sftp subsystem")?;
+        let mut sftp = rstd_ssh::sftp::SftpSession::new(ch).context("SFTP protocol handshake")?;
+        let out = f(&mut sftp);
+        let _ = sftp.close();
+        out
     }
 
     fn remote_path(&self, rel_path: &Path) -> String {
@@ -312,17 +322,19 @@ impl SftpBackend {
         }
     }
 
-    fn walk(&self, dir: &str, out: &mut Vec<FileMeta>) -> Result<()> {
-        let entries = self.runtime.block_on(self.sftp.read_dir(dir))?;
-        let base_prefix = format!("{}/", self.base);
+    fn walk(sftp: &mut rstd_ssh::sftp::SftpSession<'_>, base: &str, dir: &str, out: &mut Vec<FileMeta>) -> Result<()> {
+        let entries = sftp.read_dir(dir).with_context(|| format!("SFTP read_dir {dir}"))?;
+        let base_prefix = format!("{base}/");
         for entry in entries {
-            let path = entry.path();
-            let metadata = entry.metadata();
-            if metadata.is_dir() {
-                self.walk(&path, out)?;
+            if entry.file_name == "." || entry.file_name == ".." {
+                continue;
+            }
+            let path = if dir.is_empty() { entry.file_name.clone() } else { format!("{dir}/{}", entry.file_name) };
+            if entry.metadata.is_dir() {
+                Self::walk(sftp, base, &path, out)?;
             } else {
                 let rel = path.strip_prefix(&base_prefix).unwrap_or(&path);
-                out.push(FileMeta { rel_path: PathBuf::from(rel), size: metadata.len() });
+                out.push(FileMeta { rel_path: PathBuf::from(rel), size: entry.metadata.size.unwrap_or(0) });
             }
         }
         Ok(())
@@ -331,47 +343,52 @@ impl SftpBackend {
 
 impl FolderBackend for SftpBackend {
     fn remove_file(&self, rel_path: &Path) -> Result<()> {
-        self.runtime.block_on(self.sftp.remove_file(self.remote_path(rel_path)))?;
-        Ok(())
+        let p = self.remote_path(rel_path);
+        self.with_sftp(|s| Ok(s.remove_file(&p)?))
     }
 
     fn list_files(&self) -> Result<Vec<FileMeta>> {
-        let mut out = Vec::new();
-        self.walk(&self.base, &mut out)?;
-        Ok(out)
+        let base = self.base.clone();
+        self.with_sftp(|s| {
+            let mut out = Vec::new();
+            Self::walk(s, &base, &base, &mut out)?;
+            Ok(out)
+        })
     }
 
     fn read_file(&self, rel_path: &Path) -> Result<Vec<u8>> {
-        Ok(self.runtime.block_on(self.sftp.read(self.remote_path(rel_path)))?)
+        let p = self.remote_path(rel_path);
+        self.with_sftp(|s| Ok(s.read(&p)?))
     }
 
     fn write_file(&self, rel_path: &Path, data: &[u8]) -> Result<()> {
         let dest = self.remote_path(rel_path);
-        // 親ディレクトリを1階層ずつ作成(既存でもエラーを無視、SFTPには
-        // `mkdir -p`相当が無いため——`ssh2`版から踏襲した挙動)。
-        if let Some(parent) = Path::new(&dest).parent() {
-            let mut acc = self.base.clone();
-            for component in parent.strip_prefix(&self.base).unwrap_or(parent).components() {
-                let name = component.as_os_str().to_string_lossy();
-                acc = if acc.is_empty() { name.to_string() } else { format!("{acc}/{name}") };
-                let _ = self.runtime.block_on(self.sftp.create_dir(acc.clone()));
+        self.with_sftp(|s| {
+            // 親ディレクトリを1階層ずつ作成(既存でもエラーを無視、SFTPには
+            // `mkdir -p`相当が無いため)。
+            // 基底フォルダが無い場合も作る(`/`区切りで先頭から順に)。
+            if let Some((parent, _)) = dest.rsplit_once('/') {
+                let mut acc = String::new();
+                for (i, name) in parent.split('/').enumerate() {
+                    if i > 0 {
+                        acc.push('/');
+                    }
+                    acc.push_str(name);
+                    if name.is_empty() {
+                        continue;
+                    }
+                    let _ = s.create_dir(&acc);
+                }
             }
-        }
-        // `SftpSession::write()`は`OpenFlags::WRITE`のみで開くため
-        // ファイルが既存でないと`No such file`になる(発見した実バグ)。
-        // `create()`(`CREATE|TRUNCATE|WRITE`)経由で新規作成にも対応する。
-        self.runtime.block_on(async {
-            use tokio::io::AsyncWriteExt;
-            let mut file = self.sftp.create(dest).await?;
-            file.write_all(data).await?;
-            file.shutdown().await?;
-            Ok::<_, anyhow::Error>(())
-        })?;
-        Ok(())
+            // rstd-ssh の write は CREATE|TRUNCATE|WRITE で開く(新規作成も可)。
+            s.write(&dest, data).with_context(|| format!("SFTP write {dest}"))?;
+            Ok(())
+        })
     }
 
     fn stat(&self, rel_path: &Path) -> Option<u64> {
-        self.runtime.block_on(self.sftp.metadata(self.remote_path(rel_path))).ok().map(|m| m.len())
+        let p = self.remote_path(rel_path);
+        self.with_sftp(|s| Ok(s.metadata(&p)?)).ok().and_then(|m| m.size)
     }
 }
 

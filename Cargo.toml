@@ -37,8 +37,8 @@ thiserror = "2"
 # pure-Rust実装へ置き換え(Androidクロスビルド阻害の解消、
 # `src/folder_sync.rs`のモジュールdoc参照)。open-web-server側`sftp.rs`が
 # 既に実機検証済みのバージョンに揃える。
-russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }
-russh-sftp = "4"
+# 2026-12-11: russh/russh-sftp から依存なしの rstd-ssh(aon-co-jp/RStd)へ置き換え。
+rstd-ssh = { git = "https://github.com/aon-co-jp/RStd" }
 async-trait = "0.1"
 walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }
 smb2 = "0.43"
