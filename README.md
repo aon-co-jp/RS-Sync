@@ -552,3 +552,7 @@ Gitbucket)間でリポジトリを同期・バックアップするWebアプリ�
 - Measured: the 3 `--ignored` SFTP tests (round trip, remove, mirror delete) pass against the real VPS (OpenSSH 9.9p1, RSA PEM key). A mismatching recorded key makes the connection fail with "changed; refusing". `cargo test`: 116 pass.
 - Not supported / unverified: ECDSA keys and RSA host keys (not in rstd-ssh yet), SFTP on a real Android device.
 - Research and adopt/reject notes are in RStd's PORTING.md (OpenSSH 10 default KEX, draft-ietf-sshm-mlkem-hybrid-kex, Terrapin).
+
+## 2026-12-11 パスフレーズ付き秘密鍵 / Passphrase-protected private keys
+**日本語**: SFTP の秘密鍵がパスフレーズ付き(ssh-keygen の既定 aes256-ctr、または aes128-ctr)でも使えるようになった。パスフレーズは `RS_SYNC_SFTP_KEY_PASSPHRASE_FILE`(ファイルの中身、末尾の改行は除く。こちらを優先)か `RS_SYNC_SFTP_KEY_PASSPHRASE`(値)から読む。値はログや誤りの文言に出さない。誤ったパスフレーズは「wrong passphrase」で失敗する。実測: 暗号化した鍵で実 VPS への ローカル→SFTP→ローカルの往復 が成功し、誤ったパスフレーズは拒否された。aes256-gcm で暗号化した鍵と暗号化 PEM は未対応(`ssh-keygen -p` で作り直せば aes256-ctr になる)。
+**English**: SFTP private keys protected with a passphrase (ssh-keygen's default aes256-ctr, or aes128-ctr) now work. The passphrase is read from `RS_SYNC_SFTP_KEY_PASSPHRASE_FILE` (file contents without the trailing newline; takes precedence) or `RS_SYNC_SFTP_KEY_PASSPHRASE` (the value). It never appears in logs or error messages; a wrong passphrase fails with "wrong passphrase". Measured: the local→SFTP→local round trip against the real VPS succeeded with an encrypted key, and a wrong passphrase was refused. aes256-gcm-encrypted keys and encrypted PEM are not supported (`ssh-keygen -p` re-encrypts to aes256-ctr).
