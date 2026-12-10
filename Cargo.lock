@@ -1980,9 +1980,9 @@ dependencies = [
  "lettre",
  "poem",
  "qrcode",
- "rand",
  "reqwest",
  "rstd-hmac",
+ "rstd-rand",
  "rstd-sha1",
  "rstd-sha2",
  "rstd-walk",
@@ -2023,21 +2023,29 @@ dependencies = [
 [[package]]
 name = "rstd-crypto"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
 
 [[package]]
 name = "rstd-hmac"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
 dependencies = [
  "rstd-crypto",
  "rstd-sha2",
 ]
 
 [[package]]
+name = "rstd-rand"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
+dependencies = [
+ "rstd-crypto",
+]
+
+[[package]]
 name = "rstd-sha1"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
 dependencies = [
  "rstd-crypto",
  "rstd-sha2",
@@ -2046,7 +2054,7 @@ dependencies = [
 [[package]]
 name = "rstd-sha2"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
 dependencies = [
  "rstd-crypto",
 ]
@@ -2054,7 +2062,7 @@ dependencies = [
 [[package]]
 name = "rstd-walk"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+source = "git+https://github.com/aon-co-jp/RStd#38e021ac91ee329f74bbaf06720fdf35da2f71d7"
 
 [[package]]
 name = "russh"
