@@ -1977,19 +1977,19 @@ dependencies = [
  "async-trait",
  "chrono",
  "flate2",
- "hmac",
  "lettre",
  "poem",
  "qrcode",
  "rand",
  "reqwest",
+ "rstd-hmac",
+ "rstd-sha1",
+ "rstd-sha2",
  "rstd-walk",
  "russh",
  "russh-sftp",
  "serde",
  "serde_json",
- "sha1 0.11.0",
- "sha2",
  "smb2",
  "tempfile",
  "thiserror",
@@ -2021,9 +2021,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "rstd-crypto"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+
+[[package]]
+name = "rstd-hmac"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+dependencies = [
+ "rstd-crypto",
+ "rstd-sha2",
+]
+
+[[package]]
+name = "rstd-sha1"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+dependencies = [
+ "rstd-crypto",
+ "rstd-sha2",
+]
+
+[[package]]
+name = "rstd-sha2"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
+dependencies = [
+ "rstd-crypto",
+]
+
+[[package]]
 name = "rstd-walk"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RStd#b37b9dd58b1d0311b8e56b6967727373bff2587e"
+source = "git+https://github.com/aon-co-jp/RStd#5f075be21a533229f5d4cd97fb72ed823d053fb6"
 
 [[package]]
 name = "russh"
