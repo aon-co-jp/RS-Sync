@@ -28,9 +28,9 @@ rand = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "blocking", "rustls"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
-sha2 = "0.11"
-hmac = "0.13"
-sha1 = "0.11"
+sha2 = { package = "rstd-sha2", git = "https://github.com/aon-co-jp/RStd" }
+hmac = { package = "rstd-hmac", git = "https://github.com/aon-co-jp/RStd" }
+sha1 = { package = "rstd-sha1", git = "https://github.com/aon-co-jp/RStd" }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "rustls-tls"] }
 thiserror = "2"
 # 2026-08-07: `ssh2`(libssh2 FFIバインディング、OpenSSL/openssl-sys依存)から
