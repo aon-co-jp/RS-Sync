@@ -41,7 +41,7 @@ thiserror = { package = "rstd-thiserror", git = "https://github.com/aon-co-jp/RS
 rstd-ssh = { git = "https://github.com/aon-co-jp/RStd" }
 async-trait = "0.1"
 walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }
-smb2 = "0.43"
+smb2 = "0.44"
 # 2026-08-27: TOTPセットアップ画面に実際のQRコード(スマホのカメラ/
 # 認証アプリで撮影・読み取り可能な画像)を追加するため。pure Rust実装
 # (ネイティブC依存無し)、SVGレンダリング機能のみ使用しビットマップ画像
